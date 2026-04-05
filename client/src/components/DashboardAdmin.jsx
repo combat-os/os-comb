@@ -61,9 +61,12 @@ const ANALYTICS_DATA = {
   ]
 };
 
-const API_BASE = 'http://localhost:4001';
+
+
+import api from '../lib/api';
 
 export default function DashboardAdmin() {
   // TODO: Implementasikan seluruh UI dashboard admin di sini
+  // Gunakan api.get('/endpoint') untuk request ke backend
   return <div>Dashboard Admin</div>;
 }

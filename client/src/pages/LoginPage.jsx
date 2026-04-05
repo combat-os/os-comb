@@ -26,8 +26,13 @@ const LoginPage = () => {
       login(data);
       setToast({ message: 'Login berhasil!', type: 'success' });
       setTimeout(() => setToast({ message: '', type: 'info' }), 1500);
+      // Gunakan getRedirect agar konsisten dengan App.jsx
+      const getRedirect = (role) => {
+        if (role === 'ADMIN' || role === 'SUPER_ADMIN') return '/admin';
+        return '/prajurit';
+      };
       setTimeout(() => {
-        navigate(data.user.role === 'ADMIN' ? '/admin' : '/prajurit', { replace: true });
+        navigate(getRedirect(data.user.role), { replace: true });
       }, 1200);
     } catch (err) {
       setError(err?.response?.data?.message || 'Login gagal.');
@@ -47,11 +52,13 @@ const LoginPage = () => {
           Gunakan akun admin atau prajurit untuk masuk. Platform ini menggabungkan alur scan,
           pelaporan, dan monitoring operasional lapangan.
         </p>
-        <div className="credential-box">
-          <p>Akun seed:</p>
-          <p>Admin: admin01 / admin123</p>
-          <p>Prajurit: 01 / 123</p>
-        </div>
+        {import.meta.env.MODE === 'development' && (
+          <div className="credential-box">
+            <p>Akun seed:</p>
+            <p>Admin: admin01 / admin123</p>
+            <p>Prajurit: 01 / 123</p>
+          </div>
+        )}
       </section>
 
       <section className="panel login-card">

@@ -11,6 +11,11 @@ services:
       - "5432:5432"
     volumes:
       - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
   api:
     build:
       context: ./server
@@ -28,6 +33,9 @@ services:
       - server_backups:/app/backups
     ports:
       - "4001:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   web:
     build:

@@ -1,0 +1,9 @@
+# docker-compose.override.yml
+# Override untuk development agar volume prisma tidak menimpa schema hasil build production
+version: '3.8'
+services:
+  api:
+    volumes:
+      - ./server/prisma:/app/prisma:ro
+      - server_uploads:/app/uploads
+      - server_backups:/app/backups

@@ -27,9 +27,9 @@ const PrajuritPage = () => {
 
   const fetchAll = async () => {
     const [postsRes, statusRes, historyRes] = await Promise.all([
-      api.get('/api/reference/posts'),
-      api.get('/api/prajurit/status'),
-      api.get('/api/prajurit/history'),
+      api.get('/reference/posts'),
+      api.get('/prajurit/status'),
+      api.get('/prajurit/history'),
     ]);
 
     setPosts(postsRes.data.data);
@@ -83,7 +83,7 @@ const PrajuritPage = () => {
 
     const formData = new FormData();
     formData.append('photo', photoFile);
-    const { data } = await api.post('/api/uploads/photo', formData, {
+    const { data } = await api.post('/uploads/photo', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
 
@@ -114,7 +114,7 @@ const PrajuritPage = () => {
         longitude: geo.longitude,
         photoUrl: uploadedPhotoUrl,
       };
-      const { data } = await api.post('/api/prajurit/exit', payload);
+      const { data } = await api.post('/prajurit/exit', payload);
       setMessage(data.message);
       setForm((prev) => ({ ...prev, reason: '' }));
       setPhotoFile(null);
@@ -140,7 +140,7 @@ const PrajuritPage = () => {
         longitude: geo.longitude,
         photoUrl: uploadedPhotoUrl,
       };
-      const { data } = await api.post('/api/prajurit/entry', payload);
+      const { data } = await api.post('/prajurit/entry', payload);
       setMessage(data.message);
       setPhotoFile(null);
       setPhotoPreview('');

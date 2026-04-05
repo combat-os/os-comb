@@ -1,4 +1,5 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
@@ -8,12 +9,21 @@ const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
+// Rate limit khusus login: max 10 request per 15 menit per IP
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 menit
+  max: 10,
+  message: { message: 'Terlalu banyak percobaan login. Silakan coba lagi nanti.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 const loginSchema = z.object({
   nrp: z.string().min(1),
   password: z.string().min(1),
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { nrp, password } = loginSchema.parse(req.body);
 
