@@ -3,10 +3,12 @@ const { z } = require('zod');
 const { ActivityStatus } = require('@prisma/client');
 
 const { prisma } = require('../lib/prisma');
-const { requireAuth, requireRole } = require('../middleware/auth');
+
+const { requireAuth } = require('../middleware/auth');
+const { requireAdmin } = require('../middleware/rbac');
 
 const router = express.Router();
-router.use(requireAuth, requireRole('ADMIN'));
+router.use(requireAuth, requireAdmin);
 
 router.get('/overview', async (_req, res) => {
   const [totalPrajurit, totalPos, totalAktivitas, aktivitasAktif, warningCount] = await Promise.all([

@@ -25,7 +25,7 @@ export const AuthProvider = ({ children }) => {
         return;
       }
       try {
-        const { data } = await api.get('/api/auth/me');
+        const { data } = await api.get('/auth/me');
         setUser(data.user);
       } catch (_error) {
         localStorage.removeItem('os_combat_token');

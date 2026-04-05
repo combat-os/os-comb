@@ -14,7 +14,7 @@ const ProtectedRoute = ({ allowRoles }) => {
   }
 
   if (allowRoles && !allowRoles.includes(user.role)) {
-    if (user.role === 'ADMIN') {
+    if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
       return <Navigate to="/admin" replace />;
     }
     return <Navigate to="/prajurit" replace />;

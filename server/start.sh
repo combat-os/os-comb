@@ -1,5 +1,7 @@
+npm run db:push
 #!/bin/sh
 set -e
 
-npm run db:push
+npx prisma migrate deploy
+node prisma/seed.js
 exec node src/index.js

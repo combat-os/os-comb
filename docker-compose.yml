@@ -32,8 +32,6 @@ services:
   web:
     build:
       context: ./client
-      args:
-        VITE_API_URL: http://localhost:4001
     container_name: os-combat-web
     restart: unless-stopped
     depends_on:

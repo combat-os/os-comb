@@ -7,6 +7,12 @@ import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import PrajuritPage from './pages/PrajuritPage';
 
+
+function getRedirect(role) {
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return '/admin';
+  return '/prajurit';
+}
+
 function App() {
   const { ready, user } = useAuth();
 
@@ -16,14 +22,14 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to={user?.role === 'ADMIN' ? '/admin' : '/prajurit'} replace />} />
+      <Route path="/" element={<Navigate to={getRedirect(user?.role)} replace />} />
       <Route path="/login" element={<LoginPage />} />
 
       <Route element={<ProtectedRoute allowRoles={['PRAJURIT']} />}>
         <Route path="/prajurit" element={<PrajuritPage />} />
       </Route>
 
-      <Route element={<ProtectedRoute allowRoles={['ADMIN']} />}>
+      <Route element={<ProtectedRoute allowRoles={['ADMIN', 'SUPER_ADMIN']} />}>
         <Route path="/admin" element={<AdminPage />} />
       </Route>
 
