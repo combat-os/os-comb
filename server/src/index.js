@@ -61,7 +61,12 @@ app.use(morgan(':method :url :status :res[content-length] - :response-time ms re
 }));
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
+
+// Healthcheck untuk root dan via proxy
 app.get('/health', (_req, res) => {
+  res.json({ ok: true, service: 'os-combat-api', env: env.NODE_ENV });
+});
+app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'os-combat-api', env: env.NODE_ENV });
 });
 
