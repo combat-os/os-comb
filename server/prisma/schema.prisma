@@ -8,6 +8,7 @@ datasource db {
 }
 
 enum Role {
+  SUPER_ADMIN
   ADMIN
   PRAJURIT
 }
@@ -34,6 +35,7 @@ model User {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   activities   ActivityLog[]
+  locationTracks LocationTrack[]
   audits       AuditLog[]
 }
 
@@ -85,4 +87,31 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([createdAt])
+}
+
+model LocationTrack {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  latitude  Float
+  longitude Float
+  accuracy  Float?
+  speed     Float?
+  heading   Float?
+  source    String   @default("GPS") // GPS, MANUAL, SYSTEM
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model ReportCache {
+  id        String   @id @default(cuid())
+  type      String   // DAILY, WEEKLY, MONTHLY, CUSTOM
+  data      String   // JSON data
+  generatedAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([type, expiresAt])
 }

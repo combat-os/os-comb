@@ -4,9 +4,24 @@ const { PrismaClient, Role } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function main() {
+  const superAdminPass = await bcrypt.hash('superadmin123', 10);
   const adminPass = await bcrypt.hash('admin123', 10);
   const soldierPass = await bcrypt.hash('123', 10);
 
+  // SUPER_ADMIN - Full platform control
+  await prisma.user.upsert({
+    where: { nrp: 'super-admin' },
+    update: {},
+    create: {
+      nrp: 'super-admin',
+      name: 'Super Administrator',
+      rank: 'Kolonel',
+      role: Role.SUPER_ADMIN,
+      passwordHash: superAdminPass,
+    },
+  });
+
+  // Regular ADMIN - Monitoring only
   await prisma.user.upsert({
     where: { nrp: 'admin01' },
     update: {},
@@ -19,6 +34,7 @@ async function main() {
     },
   });
 
+  // PRAJURIT
   await prisma.user.upsert({
     where: { nrp: '01' },
     update: {},
