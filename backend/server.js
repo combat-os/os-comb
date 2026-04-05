@@ -17,7 +17,7 @@ app.use(xss()); // XSS sanitization
 app.use(cookieParser());
 
 // CSRF protection (aktifkan hanya untuk endpoint yang perlu, contoh: POST/PUT/DELETE)
-app.use('/api', csurf({ cookie: true }));
+const csrfProtection = csurf({ cookie: true });
 
 
 // Helper middleware untuk cache-control
@@ -29,8 +29,21 @@ function setCache(seconds = 60) {
 }
 
 // Contoh: endpoint health di-cache 10 detik
+
 app.get('/api/health', setCache(10), (req, res) => {
-  res.json({ status: 'ok', time: new Date(), csrfToken: req.csrfToken && req.csrfToken() });
+  res.json({ status: 'ok', time: new Date() });
+});
+
+// Contoh: login route tanpa CSRF
+app.post('/api/auth/login', (req, res) => {
+  // TODO: Implementasi login
+  // Sukses: res.json({ user: { role: 'ADMIN' }, token: '...' })
+  res.status(501).json({ message: 'Not implemented' });
+});
+
+// Proteksi CSRF hanya untuk endpoint yang butuh (misal: POST/PUT/DELETE selain login)
+app.post('/api/secure-action', csrfProtection, (req, res) => {
+  res.json({ message: 'Secure action success' });
 });
 
 // Error handler untuk CSRF

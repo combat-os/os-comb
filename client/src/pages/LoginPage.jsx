@@ -21,9 +21,11 @@ const LoginPage = () => {
 
     try {
       const { data } = await api.post('/api/auth/login', { nrp, password });
+      console.log('[LoginPage] Login berhasil, respons:', data);
       login(data);
       navigate(data.user.role === 'ADMIN' ? '/admin' : '/prajurit', { replace: true });
     } catch (err) {
+      console.error('[LoginPage] Login gagal:', err);
       setError(err?.response?.data?.message || 'Login gagal.');
     } finally {
       setLoading(false);

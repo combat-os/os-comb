@@ -1,4 +1,4 @@
-import DashboardAdmin from '../../../0/dashboardadmin.jsx';
+import DashboardAdmin from '../components/DashboardAdmin.jsx';
 
 const AdminPage = () => {
   return <DashboardAdmin />;

@@ -10,6 +10,12 @@ export const AuthProvider = ({ children }) => {
     const raw = localStorage.getItem('os_combat_user');
     return raw ? JSON.parse(raw) : null;
   });
+
+  // Debug: log perubahan token dan user
+  useEffect(() => {
+    console.log('[AuthContext] token:', token);
+    console.log('[AuthContext] user:', user);
+  }, [token, user]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -39,6 +45,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('os_combat_user', JSON.stringify(payload.user));
     setToken(payload.token);
     setUser(payload.user);
+    console.log('[AuthContext] login() dipanggil, payload:', payload);
   };
 
   const logout = () => {
@@ -46,6 +53,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('os_combat_user');
     setToken(null);
     setUser(null);
+    console.log('[AuthContext] logout() dipanggil');
   };
 
   const value = useMemo(
