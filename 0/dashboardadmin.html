@@ -1,4 +1,3 @@
-```react
 import React, { useState, useMemo, useEffect } from 'react';
 import { 
   LayoutDashboard, 
@@ -32,7 +31,9 @@ import {
   Save,
   ChevronRight,
   TrendingUp,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Menu,
+  RefreshCcw
 } from 'lucide-react';
 
 // --- DATA SIMULASI ---
@@ -54,6 +55,17 @@ const ANALYTICS_DATA = {
     { nama: 'Praka Andi Wijaya', count: 19 },
     { nama: 'Kopda Slamet', count: 15 },
   ]
+};
+
+const API_BASE = 'http://localhost:4001';
+
+const Toast = ({ toast }) => {
+  if (!toast) return null;
+  return (
+    <div className={`fixed top-4 right-4 z-[80] px-4 py-3 rounded-xl border text-xs font-black uppercase tracking-widest shadow-xl ${toast.type === 'error' ? 'bg-rose-950/90 border-rose-700 text-rose-200' : toast.type === 'success' ? 'bg-emerald-950/90 border-emerald-700 text-emerald-200' : 'bg-slate-900/90 border-slate-700 text-slate-200'}`}>
+      {toast.message}
+    </div>
+  );
 };
 
 // --- KOMPONEN MODAL ---
@@ -81,8 +93,21 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedLog, setSelectedLog] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedPos, setSelectedPos] = useState('SEMUA');
   const [isExporting, setIsExporting] = useState(false);
   const [time, setTime] = useState(new Date());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isTabLoading, setIsTabLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [activityLogs, setActivityLogs] = useState(DATA_LOGS);
+  const [dashboardStats, setDashboardStats] = useState({
+    totalActivities: 1248,
+    completionRate: '98',
+    warnings: 14,
+    todayActivities: 84,
+  });
+  const [trendData, setTrendData] = useState(ANALYTICS_DATA.trenHarian);
 
   // State Pengaturan Sistem
   const [settings, setSettings] = useState({
@@ -97,17 +122,159 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  const handleExport = () => {
-    setIsExporting(true);
-    setTimeout(() => {
+  useEffect(() => {
+    const onEsc = (event) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setSelectedLog(null);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, []);
+
+  useEffect(() => {
+    setIsTabLoading(true);
+    const timer = setTimeout(() => setIsTabLoading(false), 220);
+    return () => clearTimeout(timer);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const availablePos = useMemo(() => ['SEMUA', ...new Set(activityLogs.map((log) => log.pos))], [activityLogs]);
+
+  const filteredLogs = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase();
+    return activityLogs.filter((log) => {
+      const posMatch = selectedPos === 'SEMUA' || log.pos === selectedPos;
+      const keywordMatch = !keyword || [log.nama, log.nrp, log.pos, log.alasan].join(' ').toLowerCase().includes(keyword);
+      return posMatch && keywordMatch;
+    });
+  }, [activityLogs, searchQuery, selectedPos]);
+
+  const ensureAdminToken = async () => {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nrp: 'admin01', password: 'admin123' }),
+    });
+
+    if (!res.ok) {
+      throw new Error('Gagal autentikasi admin demo.');
+    }
+
+    const data = await res.json();
+    window.localStorage.setItem('os_combat_admin_token', data.token);
+    return data.token;
+  };
+
+  const fetchLiveData = async () => {
+    const token = await ensureAdminToken();
+    const headers = { Authorization: `Bearer ${token}` };
+
+    const [dashboardRes, violationsRes, activitiesRes] = await Promise.all([
+      fetch(`${API_BASE}/api/analytics/dashboard`, { headers }),
+      fetch(`${API_BASE}/api/analytics/violations`, { headers }),
+      fetch(`${API_BASE}/api/admin/activities`, { headers }),
+    ]);
+
+    if (!dashboardRes.ok || !violationsRes.ok || !activitiesRes.ok) {
+      throw new Error('Gagal mengambil data dashboard live.');
+    }
+
+    const dashboardJson = await dashboardRes.json();
+    const violationsJson = await violationsRes.json();
+    const activitiesJson = await activitiesRes.json();
+
+    const summary = dashboardJson?.data?.summary || {};
+    const violationTotal = Array.isArray(violationsJson?.data) ? violationsJson.data.length : 0;
+    const trend = Array.isArray(dashboardJson?.data?.trend) ? dashboardJson.data.trend : [];
+
+    setDashboardStats({
+      totalActivities: summary.totalActivities || 0,
+      completionRate: summary.completionRate || '0',
+      warnings: violationTotal,
+      todayActivities: Array.isArray(activitiesJson?.data) ? activitiesJson.data.length : 0,
+    });
+
+    if (trend.length > 0) {
+      const compact = trend.slice(-7).map((item) => Number(item._count || 0));
+      setTrendData(compact.length ? compact : ANALYTICS_DATA.trenHarian);
+    }
+
+    const mappedLogs = (activitiesJson?.data || []).slice(0, 20).map((row) => ({
+      id: row.id,
+      nama: row.user?.name || '-',
+      nrp: row.user?.nrp || '-',
+      pos: row.post?.name || row.post?.code || '-',
+      waktu: new Date(row.createdAt).toLocaleString('id-ID'),
+      alasan: row.reason || '-',
+      durasi: `${row.durationMin || 0} menit`,
+      status: row.status === 'ACTIVE' ? 'Aktif' : row.status === 'COMPLETED' ? 'Selesai' : 'Peringatan',
+      coord: `${row.latitude || '-'}, ${row.longitude || '-'}`,
+      foto: row.photoUrl || null,
+    }));
+
+    if (mappedLogs.length > 0) {
+      setActivityLogs(mappedLogs);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveData()
+      .then(() => setToast({ type: 'success', message: 'Data live berhasil disinkronkan' }))
+      .catch((error) => setToast({ type: 'error', message: error.message || 'Memakai data simulasi' }));
+  }, []);
+
+  const handleExport = async () => {
+    try {
+      setIsExporting(true);
+      const token = await ensureAdminToken();
+      const res = await fetch(`${API_BASE}/api/analytics/export/activities?format=csv`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error('Export CSV gagal.');
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `activities-${Date.now()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setToast({ type: 'success', message: 'Export CSV berhasil' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.message || 'Export gagal' });
+    } finally {
       setIsExporting(false);
-      // Simulasi download
-    }, 1500);
+    }
+  };
+
+  const handleRefresh = async () => {
+    try {
+      setIsRefreshing(true);
+      await fetchLiveData();
+      setToast({ type: 'success', message: 'Data berhasil diperbarui' });
+    } catch (error) {
+      setToast({ type: 'error', message: error.message || 'Refresh gagal' });
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   const SidebarItem = ({ id, icon: Icon, label, danger }) => (
     <button
-      onClick={() => setActiveTab(id)}
+      onClick={() => {
+        setActiveTab(id);
+        setMobileMenuOpen(false);
+      }}
       className={`w-full flex items-center gap-4 px-5 py-4 rounded-2xl transition-all duration-200 font-bold text-sm group ${
         activeTab === id 
         ? 'bg-emerald-600 text-white shadow-xl shadow-emerald-900/40' 
@@ -119,11 +286,30 @@ export default function App() {
     </button>
   );
 
+  const tabTitle = {
+    dashboard: 'Ringkasan Operasional',
+    analytics: 'Analitik & Tren Data',
+    logs: 'Monitoring Aktivitas',
+    settings: 'Konfigurasi Sistem',
+    roles: 'Keamanan & Akses',
+    personel: 'Data Personel',
+    pos: 'Manajemen Pos',
+    logout: 'Keluar Sistem'
+  };
+
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-200 font-sans overflow-hidden">
+    <div className="flex min-h-screen bg-slate-950 text-slate-200 font-sans overflow-hidden">
+      <Toast toast={toast} />
+      {mobileMenuOpen && (
+        <button
+          onClick={() => setMobileMenuOpen(false)}
+          className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+          aria-label="Tutup menu"
+        />
+      )}
       
       {/* SIDEBAR */}
-      <aside className="w-72 bg-slate-900 border-r border-slate-800 flex flex-col p-6 hidden lg:flex shrink-0">
+      <aside className={`w-72 bg-slate-900 border-r border-slate-800 flex flex-col p-6 shrink-0 fixed lg:static inset-y-0 left-0 z-50 transform transition-transform duration-200 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className="flex items-center gap-3 px-2 py-8 mb-4">
           <div className="bg-emerald-600 p-2.5 rounded-xl shadow-lg shadow-emerald-600/30">
             <Shield className="text-white" size={24} />
@@ -156,9 +342,24 @@ export default function App() {
 
       {/* MAIN CONTENT */}
       <main className="flex-1 flex flex-col overflow-hidden">
+        <header className="h-20 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-4 sm:px-6 lg:hidden shrink-0 z-30">
+          <div className="flex items-center gap-3 min-w-0">
+            <button onClick={() => setMobileMenuOpen(true)} className="p-2.5 rounded-xl bg-slate-800 text-slate-300" aria-label="Buka menu">
+              <Menu size={20} />
+            </button>
+            <div className="min-w-0">
+              <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest truncate">OS Combat</p>
+              <h2 className="text-sm font-black text-white truncate">{tabTitle[activeTab] || 'Dashboard'}</h2>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] text-emerald-500 font-black">{time.toLocaleTimeString()}</p>
+            <p className="text-[10px] text-slate-500">{time.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
+          </div>
+        </header>
         
         {/* TOPBAR */}
-        <header className="h-24 bg-slate-900/50 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-12 shrink-0 z-10">
+        <header className="h-24 bg-slate-900/50 backdrop-blur-md border-b border-slate-800 items-center justify-between px-12 shrink-0 z-10 hidden lg:flex">
           <div className="flex flex-col">
             <h2 className="text-xl font-black text-white uppercase tracking-tight flex items-center gap-3">
                {activeTab === 'dashboard' && <><LayoutDashboard className="text-emerald-500" /> Ringkasan Operasional</>}
@@ -190,17 +391,17 @@ export default function App() {
         </header>
 
         {/* VIEWPORT AREA */}
-        <div className="flex-1 overflow-y-auto p-12 custom-scrollbar space-y-12">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-12 pb-24 lg:pb-12 custom-scrollbar space-y-8 lg:space-y-12">
           
           {/* TAB: DASHBOARD (RINGKASAN) */}
           {activeTab === 'dashboard' && (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-12">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
                  {[
-                   { label: 'Total Keluar', val: '1.248', icon: LogOut, color: 'text-emerald-500', trend: '+12%' },
-                   { label: 'Selesai Tepat Waktu', val: '98%', icon: CheckCircle, color: 'text-blue-500', trend: 'Stabil' },
-                   { label: 'Peringatan Radius', val: '14', icon: AlertTriangle, color: 'text-rose-500', trend: '-5%' },
-                   { label: 'Aktivitas Hari Ini', val: '84', icon: TrendingUp, color: 'text-amber-500', trend: '+20%' },
+                   { label: 'Total Keluar', val: String(dashboardStats.totalActivities), icon: LogOut, color: 'text-emerald-500', trend: '+Live' },
+                   { label: 'Selesai Tepat Waktu', val: `${dashboardStats.completionRate}%`, icon: CheckCircle, color: 'text-blue-500', trend: 'Live' },
+                   { label: 'Peringatan Radius', val: String(dashboardStats.warnings), icon: AlertTriangle, color: 'text-rose-500', trend: 'Live' },
+                   { label: 'Aktivitas Hari Ini', val: String(dashboardStats.todayActivities), icon: TrendingUp, color: 'text-amber-500', trend: '+Live' },
                  ].map((s, i) => (
                     <div key={i} className="bg-slate-900 border border-slate-800 p-8 rounded-[2rem] shadow-xl relative overflow-hidden group">
                       <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform"><s.icon size={80} /></div>
@@ -222,7 +423,33 @@ export default function App() {
                      Live Activity Feed
                    </h3>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="block lg:hidden p-4 space-y-3">
+                  {filteredLogs.length === 0 && (
+                    <div className="p-8 rounded-2xl border border-dashed border-slate-700 text-center">
+                      <p className="text-sm font-black text-slate-300 uppercase tracking-widest">Data Tidak Ditemukan</p>
+                      <p className="text-xs text-slate-500 mt-2">Coba ubah kata kunci pencarian atau filter pos.</p>
+                    </div>
+                  )}
+                  {filteredLogs.map(log => (
+                    <div key={log.id} className="p-4 rounded-2xl border border-slate-800 bg-slate-950/40 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-bold text-white">{log.nama}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">{log.nrp}</p>
+                        </div>
+                        <span className={`px-2 py-1 rounded-lg text-[9px] font-black uppercase border ${log.status === 'Aktif' ? 'border-blue-500/20 text-blue-400 bg-blue-500/5' : 'border-emerald-500/20 text-emerald-400 bg-emerald-500/5'}`}>
+                          {log.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300">{log.pos}</p>
+                      <p className="text-[10px] text-slate-600 font-mono">{log.waktu}</p>
+                      <button onClick={() => setSelectedLog(log)} className="w-full p-2.5 text-[10px] uppercase tracking-widest font-black rounded-xl border border-slate-700 text-slate-300 hover:border-emerald-500/40 hover:text-emerald-300 transition-all">
+                        Detail Aktivitas
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden lg:block overflow-x-auto">
                    <table className="w-full text-left">
                      <thead className="bg-slate-900/50 text-slate-500 text-[10px] uppercase font-black tracking-widest border-b border-slate-800">
                        <tr>
@@ -233,7 +460,7 @@ export default function App() {
                        </tr>
                      </thead>
                      <tbody className="divide-y divide-slate-800/50">
-                       {DATA_LOGS.map(log => (
+                       {filteredLogs.map(log => (
                          <tr key={log.id} className="hover:bg-slate-800/30 transition-all cursor-pointer group">
                            <td className="px-10 py-6">
                               <div className="flex items-center gap-4">
@@ -260,6 +487,13 @@ export default function App() {
                            </td>
                          </tr>
                        ))}
+                       {filteredLogs.length === 0 && (
+                         <tr>
+                           <td colSpan={4} className="px-10 py-12 text-center text-slate-500 text-sm">
+                             Tidak ada aktivitas yang cocok dengan filter saat ini.
+                           </td>
+                         </tr>
+                       )}
                      </tbody>
                    </table>
                 </div>
@@ -275,7 +509,7 @@ export default function App() {
                  <div className="bg-slate-900 border border-slate-800 p-10 rounded-[2.5rem] shadow-xl">
                     <h4 className="text-lg font-black text-white uppercase tracking-tight mb-8">Tren Aktivitas Mingguan</h4>
                     <div className="h-64 flex items-end justify-between gap-4 px-4 border-b border-slate-800 pb-2">
-                       {ANALYTICS_DATA.trenHarian.map((val, i) => (
+                       {trendData.map((val, i) => (
                          <div key={i} className="flex-1 flex flex-col items-center gap-4 group">
                             <div className="w-full bg-emerald-600/20 rounded-t-xl relative group-hover:bg-emerald-500/40 transition-all cursor-pointer" style={{ height: `${val * 3}px` }}>
                                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-white text-slate-950 text-[10px] font-black px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity">
@@ -326,16 +560,61 @@ export default function App() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-300 bg-slate-700 hover:bg-slate-600"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
                   <div className="flex gap-3 w-full lg:w-auto">
-                    <button className="flex-1 lg:flex-none flex items-center justify-center gap-3 px-8 py-4 bg-slate-800 border border-slate-700 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-700 transition-all">
-                      <Filter size={18} className="text-emerald-500" /> Semua Sektor
-                    </button>
+                    <div className="relative flex-1 lg:flex-none">
+                      <Filter size={18} className="text-emerald-500 absolute left-4 top-1/2 -translate-y-1/2" />
+                      <select
+                        value={selectedPos}
+                        onChange={(e) => setSelectedPos(e.target.value)}
+                        className="w-full lg:w-auto min-w-[220px] appearance-none bg-slate-800 border border-slate-700 rounded-2xl text-[10px] font-black uppercase tracking-widest pl-11 pr-10 py-4 text-slate-200 outline-none focus:ring-2 ring-emerald-500/40"
+                      >
+                        {availablePos.map((pos) => (
+                          <option key={pos} value={pos}>{pos === 'SEMUA' ? 'Semua Sektor' : pos}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                </div>
 
                <div className="bg-slate-900 border border-slate-800 rounded-[2.5rem] shadow-2xl overflow-hidden">
-                  <table className="w-full text-left">
+                  <div className="block lg:hidden p-4 space-y-3">
+                    {filteredLogs.length === 0 && (
+                      <div className="p-8 rounded-2xl border border-dashed border-slate-700 text-center">
+                        <p className="text-sm font-black text-slate-300 uppercase tracking-widest">Tidak Ada Data</p>
+                        <p className="text-xs text-slate-500 mt-2">Belum ada log yang cocok dengan filter saat ini.</p>
+                      </div>
+                    )}
+                    {filteredLogs.map(log => (
+                      <div key={log.id} className="p-4 rounded-2xl border border-slate-800 bg-slate-950/40">
+                        <p className="text-sm font-bold text-white">{log.nama}</p>
+                        <p className="text-[10px] text-slate-500 font-mono mb-3">{log.nrp}</p>
+                        <div className="grid grid-cols-2 gap-3 text-[10px] mb-3">
+                          <div>
+                            <p className="text-slate-600 uppercase font-black">Waktu</p>
+                            <p className="text-slate-300">{log.waktu}</p>
+                          </div>
+                          <div>
+                            <p className="text-slate-600 uppercase font-black">Durasi</p>
+                            <p className="text-slate-300 font-mono">{log.durasi}</p>
+                          </div>
+                        </div>
+                        <p className="text-xs italic text-slate-400 mb-3">"{log.alasan}"</p>
+                        <button onClick={() => setSelectedLog(log)} className="w-full px-4 py-2.5 bg-slate-800 hover:bg-emerald-600/20 hover:text-emerald-400 text-slate-300 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">
+                          Lihat Bukti
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <table className="w-full text-left hidden lg:table">
                     <thead className="bg-slate-800/30 text-slate-500 text-[10px] uppercase font-black border-b border-slate-800">
                       <tr>
                         <th className="px-10 py-6">Prajurit / NRP</th>
@@ -346,7 +625,7 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/50">
-                      {DATA_LOGS.map(log => (
+                      {filteredLogs.map(log => (
                         <tr key={log.id} className="hover:bg-slate-800/40 transition-colors group">
                            <td className="px-10 py-6">
                               <p className="text-white font-bold text-sm group-hover:text-emerald-400 transition-colors">{log.nama}</p>
@@ -362,7 +641,7 @@ export default function App() {
                            <td className="px-10 py-6">
                               {log.foto ? (
                                 <div className="w-10 h-10 rounded-lg overflow-hidden border border-slate-700">
-                                   <img src={log.foto} className="w-full h-full object-cover" />
+                                   <img src={log.foto} alt={`Foto bukti ${log.nama}`} className="w-full h-full object-cover" />
                                 </div>
                               ) : <Camera size={20} className="text-slate-800" />}
                            </td>
@@ -373,9 +652,60 @@ export default function App() {
                            </td>
                         </tr>
                       ))}
+                      {filteredLogs.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="px-10 py-12 text-center text-slate-500 text-sm">
+                            Log aktivitas belum tersedia untuk filter yang dipilih.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                </div>
+            </div>
+          )}
+
+          {activeTab === 'personel' && (
+            <div className="animate-in fade-in duration-500">
+              <div className="max-w-5xl mx-auto bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 lg:p-10 shadow-xl">
+                <h3 className="text-xl font-black text-white uppercase tracking-tight mb-3">Data Personel</h3>
+                <p className="text-slate-400 text-sm mb-8">Halaman ini disiapkan untuk manajemen daftar prajurit, status aktif, dan riwayat aktivitas ringkas.</p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {['Total Personel: 128', 'Bertugas Hari Ini: 84', 'Status Siaga: 14'].map((item) => (
+                    <div key={item} className="p-5 rounded-2xl border border-slate-800 bg-slate-950/50 text-sm font-black text-slate-200">{item}</div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'pos' && (
+            <div className="animate-in fade-in duration-500">
+              <div className="max-w-5xl mx-auto bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 lg:p-10 shadow-xl">
+                <h3 className="text-xl font-black text-white uppercase tracking-tight mb-3">Manajemen Pos</h3>
+                <p className="text-slate-400 text-sm mb-8">Pengaturan sektor dan titik geofence dapat dioptimalkan dari panel ini untuk kebutuhan operasional harian.</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-6 rounded-2xl border border-slate-800 bg-slate-950/50">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mb-2">Pos Aktif</p>
+                    <p className="text-3xl font-black text-emerald-400">03</p>
+                  </div>
+                  <div className="p-6 rounded-2xl border border-slate-800 bg-slate-950/50">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 font-black mb-2">Sinkronisasi GPS</p>
+                    <p className="text-3xl font-black text-emerald-400">100%</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'logout' && (
+            <div className="animate-in fade-in duration-300 max-w-xl mx-auto bg-slate-900 border border-slate-800 rounded-[2rem] p-8 text-center">
+              <h3 className="text-lg font-black text-white uppercase tracking-tight mb-3">Keluar Sistem</h3>
+              <p className="text-slate-400 text-sm mb-6">Anda akan mengakhiri sesi admin pada perangkat ini.</p>
+              <div className="flex gap-3 justify-center">
+                <button onClick={() => setActiveTab('dashboard')} className="px-6 py-3 rounded-xl border border-slate-700 text-slate-300 text-xs font-black uppercase tracking-widest">Batal</button>
+                <button className="px-6 py-3 rounded-xl bg-rose-600 text-white text-xs font-black uppercase tracking-widest">Konfirmasi Keluar</button>
+              </div>
             </div>
           )}
 
@@ -453,7 +783,7 @@ export default function App() {
           )}
 
           {/* TAB: ROLE & HAK AKSES (RBAC) */}
-          {activeTab === 'roles' && (
+          {!isTabLoading && activeTab === 'roles' && (
             <div className="animate-in fade-in duration-500 space-y-10">
                <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
                   <div className="bg-slate-900 border border-slate-800 p-10 rounded-[2.5rem] shadow-xl relative overflow-hidden group">
@@ -501,10 +831,31 @@ export default function App() {
         </div>
       </main>
 
+      <nav className="fixed bottom-0 left-0 right-0 z-30 lg:hidden border-t border-slate-800 bg-slate-900/95 backdrop-blur-md px-2 py-2">
+        <div className="grid grid-cols-5 gap-1">
+          {[
+            { id: 'dashboard', icon: LayoutDashboard, label: 'Home' },
+            { id: 'analytics', icon: BarChart3, label: 'Tren' },
+            { id: 'logs', icon: ClipboardList, label: 'Logs' },
+            { id: 'roles', icon: Lock, label: 'Role' },
+            { id: 'settings', icon: Settings, label: 'Setelan' },
+          ].map(item => (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`py-2 rounded-xl flex flex-col items-center gap-1 text-[9px] uppercase tracking-widest font-black transition-all ${activeTab === item.id ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500'}`}
+            >
+              <item.icon size={16} />
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
       {/* --- MODAL DETAIL (VALIDASI & RIWAYAT) --- */}
       <Modal isOpen={!!selectedLog} onClose={() => setSelectedLog(null)} title="Manajemen Bukti & Validasi">
         {selectedLog && (
-          <div className="space-y-10">
+          <div className="space-y-6 lg:space-y-10">
             {/* Header Informasi */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 bg-slate-950/50 p-8 rounded-[2rem] border border-slate-800">
                <div className="space-y-6">
@@ -554,7 +905,7 @@ export default function App() {
                   </h4>
                   <div className="aspect-[4/3] bg-slate-950 rounded-[2.5rem] border-2 border-slate-800 overflow-hidden relative group shadow-2xl">
                      {selectedLog.foto ? (
-                       <img src={selectedLog.foto} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                       <img src={selectedLog.foto} alt={`Bukti visual ${selectedLog.nama}`} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
                      ) : (
                        <div className="h-full flex flex-col items-center justify-center opacity-20">
                           <Camera size={64} className="mb-4" />
@@ -631,5 +982,3 @@ export default function App() {
     </div>
   );
 }
-
-```
