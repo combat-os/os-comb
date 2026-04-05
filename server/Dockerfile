@@ -4,7 +4,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
 
-COPY prisma ./prisma
+COPY ./prisma/schema.prisma ./prisma/schema.prisma
+COPY ./prisma/seed.js ./prisma/seed.js
 RUN npx prisma generate
 COPY src ./src
 COPY scripts ./scripts

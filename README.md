@@ -1,177 +1,135 @@
-# OS Combat Fullstack
+# OS Combat Fullstack Platform
 
-Platform fullstack untuk alur keluar/masuk prajurit dengan dashboard admin.
+Production-ready platform for prajurit entry/exit workflow and admin dashboard.
 
-**✅ STATUS**: Production Ready | **📊 [Lihat Test Results](TEST_RESULTS.md)** | All 21 test cases passing
+Status: Production Ready
+All 21 test cases passing ([Test Results](TEST_RESULTS.md)).
 
-## Fitur produksi yang sudah aktif
+## 1. Features
 
-- Autentikasi JWT + role-based access
-- Hardening backend: Helmet, CORS whitelist, rate limit, compression
-- Upload foto nyata (multipart) dengan validasi ukuran/format
-- Validasi geofence GPS terhadap titik pos
-- Static serving untuk bukti foto (`/uploads/*`)
-- Containerized deployment via Docker Compose
-- Observability dasar: request-id dan structured JSON log
-- Audit trail untuk aksi perubahan status oleh admin
-- Otomasi backup database + retensi file upload
+1. JWT authentication and role-based access
+2. Backend hardening: Helmet, CORS whitelist, rate limit, compression
+3. Real photo upload (multipart) with size/format validation
+4. Geofence GPS validation
+5. Static serving for uploaded photos (`/uploads/*`)
+6. Containerized deployment (Docker Compose)
+7. Observability: request-id, structured JSON log
+8. Audit trail for admin actions
+9. Automated DB backup and upload retention
 
-## Menjalankan lokal (tanpa Docker)
+## 2. Local Development (No Docker)
 
-### Backend
+### 2.1 Backend
 
-```bash
-cd server
-cp .env.example .env
-npm install
-npm run db:push
-npm run db:seed
-npm run dev
-```
+1. `cd server`
+2. `cp .env.example .env`
+3. `npm install`
+4. `npm run db:push`
+5. `npm run db:seed`
+6. `npm run dev`
 
-### Frontend
+### 2.2 Frontend
 
-```bash
-cd client
-npm install
-npm run dev
-```
+1. `cd client`
+2. `npm install`
+3. `npm run dev`
 
-## Menjalankan produksi lokal dengan Docker
+## 3. Local Production with Docker
 
-1. Siapkan file env backend:
+1. Prepare backend env file: `cp server/.env.example server/.env`
+2. Run compose: `docker compose up -d --build`
+3. Access services:
+   1. Frontend: <http://localhost:8080>
+   2. Backend API: <http://localhost:4001>
 
-```bash
-cp server/.env.example server/.env
-```
+## 4. Production Operations (Phased)
 
-2. Jalankan compose:
+### 4.1 Security & Real Operations
 
-```bash
-docker compose up -d --build
-```
+1. Backend hardening: Helmet, CORS, rate limit (300 req/15min/IP)
+2. Env validation (Zod schema)
+3. File upload: JPG/PNG/WEBP max 3MB
+4. Geofence validation (120m radius)
+5. Static serving for uploads
 
-3. Akses layanan:
+### 4.2 Observability
 
-- Frontend: `http://localhost:8080`
-- Backend API: `http://localhost:4001`
+1. Request-id middleware (UUID v4)
+2. Structured JSON logging
+3. Morgan HTTP access logs
 
-## Operasional produksi (bertahap)
+### 4.3 Audit & Compliance
 
-### Phase 1 - Security & Real Operations
-- ✅ Backend hardening: Helmet CSP headers, CORS whitelist, rate limit (300 req/15min per IP)
-- ✅ Environment validation via Zod schema at startup
-- ✅ Real file upload (multipart) dengan Multer: JPG/PNG/WEBP max 3MB
-- ✅ Geofence validation (Haversine): default 120m radius dari pos
-- ✅ Static serving untuk uploaded photos di `/uploads/*` path
+1. AuditLog schema for admin actions
+2. Automatic audit trail capture
+3. GET `/api/admin/audits` for history
+4. DB backup script (7-day retention)
+5. Upload pruning script (14-day retention)
 
-### Phase 2 - Observability
-- ✅ Request-id middleware: UUID v4 per request, attached to all responses via `x-request-id` header
-- ✅ Structured JSON logging ke stdout: timestamp, level, message, metadata
-- ✅ Morgan integration dengan request-id untuk HTTP access logs
+## 5. Deployment
 
-### Phase 3 - Audit & Compliance  
-- ✅ AuditLog schema model untuk tracking admin actions on activities
-- ✅ Automatic audit trail capture: action, actor, entity, timestamp, detail
-- ✅ GET `/api/admin/audits` endpoint untuk lihat history perubahan status
-- ✅ Database backup script dengan retention cleanup (default 7 hari)
-- ✅ Upload pruning script untuk delete file lama (default 14 hari)
+1. `docker compose up -d --build` (auto volume, migration, seed)
+2. Verify: `docker compose ps`, `curl http://localhost:4001/health`, `curl http://localhost:8080/`
 
-### Deployment container
+## 6. Monitoring & Troubleshooting
 
-```bash
-# Jalankan stack (automatic volume creation, db migration, seed)
-docker compose up -d --build
+### 6.1 API & Observability
 
-# Verify services
-docker compose ps
-curl http://localhost:4001/health
-curl http://localhost:8080/
-```
+1. Health check: `curl -I http://localhost:4001/health`
+2. Logs: `docker logs -f os-combat-api`
+3. Audit trail: `curl http://localhost:4001/api/admin/audits -H "Authorization: Bearer $ADMIN_TOKEN"`
 
-### Monitoring API & observability
+### 6.2 Database & File Management
 
-```bash
-# Health check dengan request-id
-curl -I http://localhost:4001/health
+1. Manual backup: `cd server && npm run backup:db`
+2. List backups: `ls -lh prisma/backups/`
+3. Prune uploads: `npm run prune:uploads`
+4. DB migration: `npm run db:push`
 
-# Tail logs dengan request-id tracing
-docker logs -f os-combat-api
+### 6.3 Common Issues
 
-# Check audit trail (requires admin token)
-ADMIN_TOKEN="eyJ..." # dari login endpoint
-curl http://localhost:4001/api/admin/audits \
-  -H "Authorization: Bearer $ADMIN_TOKEN"
-```
+1. Prisma auditLog model not found: Remove old Docker volume, rebuild stack
+2. Port in use: API 4000 (exposed as 4001), Web 8080 (edit docker-compose.yml if needed)
+3. Seed data missing: `docker exec os-combat-api npm run db:seed`
 
-### Database & file management
+## 7. Seed Accounts
 
-```bash
-# Manual database backup
-cd server
-npm run backup:db
+1. Admin: nrp: admin01 / password: admin123
+2. Prajurit: nrp: 01 / password: 123
 
-# List backups
-ls -lh prisma/backups/
+## 8. API Endpoints
 
-# Prune old uploads (older than UPLOAD_RETENTION_DAYS)
-npm run prune:uploads
+### 8.1 Authentication
 
-# Database migration
-npm run db:push
-```
+1. POST /api/auth/login: Login with nrp + password
 
-### Troubleshooting
+### 8.2 Prajurit (PRAJURIT role)
 
-**Prisma auditLog model not found at runtime:**
-- Root cause: Old schema in persisted Docker volume
-- Fix: `docker compose down -v && docker compose up -d --build`
+1. GET /api/prajurit/status: Check status
+2. POST /api/prajurit/exit: Exit with photo + GPS
+3. POST /api/prajurit/entry: Re-enter post
+4. GET /api/prajurit/history: Activity history
 
-**Port already in use:**
-- API default: 4000 (exposed as 4001 via docker-compose)
-- Web default: 8080
-- Change in docker-compose.yml if needed
+### 8.3 Admin (ADMIN role)
 
-**Seed data not present:**
-```bash
-docker exec os-combat-api npm run db:seed
-```
+1. GET /api/admin/overview: Dashboard
+2. GET /api/admin/activities: Activities with filter
+3. PATCH /api/admin/activities/:id/status: Update status + audit log
+4. GET /api/admin/audits: Audit trail
 
-## Akun seed
+### 8.4 Utilities
 
-- Admin: `nrp: admin01 / password: admin123`
-- Prajurit: `nrp: 01 / password: 123`
+1. POST /api/uploads/photo: Upload photo (auth, multipart)
+2. GET /health: Health check
 
-## API endpoints
+## 9. Environment Variables (server/.env)
 
-### Authentication
-- `POST /api/auth/login` - Login dengan nrp + password
-
-### Prajurit (role: PRAJURIT)
-- `GET /api/prajurit/status` - Check current status (DI_DALAM / DI_LUAR)
-- `POST /api/prajurit/exit` - Keluar pos dengan foto + GPS
-- `POST /api/prajurit/entry` - Masuk kembali ke pos
-- `GET /api/prajurit/history` - Riwayat aktivitas prajurit
-
-### Admin (role: ADMIN)
-- `GET /api/admin/overview` - Dashboard overview
-- `GET /api/admin/activities` - Semua aktivitas dengan filter
-- `PATCH /api/admin/activities/:id/status` - Update status + audit log
-- `GET /api/admin/audits` - Audit trail semua perubahan
-
-### Utilities
-- `POST /api/uploads/photo` - Upload foto (authenticated, multipart)
-- `GET /health` - Health check endpoint
-
-## Environment variables
-
-Backend (server/.env):
-- `NODE_ENV`: production / development
-- `PORT`: API port (default 4000)
-- `JWT_SECRET`: Min 16 chars, untuk sign token
-- `DATABASE_URL`: SQLite path (default: file:prisma/dev.db)
-- `CORS_ORIGIN`: Whitelist frontend URL (comma-separated)
-- `GEO_RADIUS_METERS`: Geofence radius (default 120)
-- `MAX_UPLOAD_MB`: Max file size (default 3)
-- `UPLOAD_RETENTION_DAYS`: Auto-delete files older than N days (default 14)
-- `PUBLIC_BASE_URL`: URL untuk foto paths di response (e.g. http://localhost:4001)
+1. NODE_ENV: production/development
+2. PORT: API port (default 4000)
+3. JWT_SECRET: Min 16 chars
+4. DATABASE_URL: SQLite path (default: file:prisma/dev.db)
+5. CORS_ORIGIN: Whitelist frontend URL (comma-separated)
+6. GEO_RADIUS_METERS: Geofence radius (default 120)
+7. MAX_UPLOAD_MB: Max file size (default 3)
+8. UPLOAD_RETENTION_DAYS: Auto-delete files older than N days (default 14)
+9. PUBLIC_BASE_URL: URL for photo paths in response (e.g. <http://localhost:4001>)

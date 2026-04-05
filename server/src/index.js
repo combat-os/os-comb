@@ -10,6 +10,7 @@ const path = require('path');
 
 const { env } = require('./config/env');
 const { requestIdMiddleware, log } = require('./lib/observability');
+const logger = require('./lib/logger');
 const { prisma } = require('./lib/prisma');
 const authRoutes = require('./routes/auth');
 const prajuritRoutes = require('./routes/prajurit');
@@ -53,7 +54,11 @@ app.use(requestIdMiddleware);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
 morgan.token('requestId', (req) => req.requestId);
-app.use(morgan(':method :url :status :res[content-length] - :response-time ms req_id=:requestId'));
+app.use(morgan(':method :url :status :res[content-length] - :response-time ms req_id=:requestId', {
+  stream: {
+    write: (message) => logger.info(message.trim()),
+  },
+}));
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 app.get('/health', (_req, res) => {
@@ -67,15 +72,18 @@ app.use('/api/reference', referenceRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/analytics', analyticsRoutes);
 
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   if (err && err.message && err.message.includes('Format file tidak didukung')) {
+    logger.warn(err.message);
     return res.status(400).json({ message: err.message });
   }
   if (err && err.code === 'LIMIT_FILE_SIZE') {
+    logger.warn('Upload file terlalu besar');
     return res.status(413).json({ message: `Ukuran file melebihi ${env.MAX_UPLOAD_MB}MB.` });
   }
+  logger.error(err);
   log('error', 'UNHANDLED_ERROR', {
-    requestId: _req?.requestId,
+    requestId: req?.requestId,
     error: err?.message,
     stack: err?.stack,
   });

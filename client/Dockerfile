@@ -11,5 +11,7 @@ RUN npm run build
 
 FROM nginx:1.27-alpine AS runner
 COPY --from=builder /app/dist /usr/share/nginx/html
+# Salin konfigurasi Nginx custom agar SPA fallback aktif
+COPY default.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
