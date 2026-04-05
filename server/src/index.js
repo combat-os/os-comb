@@ -16,6 +16,7 @@ const prajuritRoutes = require('./routes/prajurit');
 const adminRoutes = require('./routes/admin');
 const referenceRoutes = require('./routes/reference');
 const uploadRoutes = require('./routes/upload');
+const analyticsRoutes = require('./routes/analytics');
 
 const app = express();
 const port = env.PORT;
@@ -64,6 +65,7 @@ app.use('/api/prajurit', prajuritRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reference', referenceRoutes);
 app.use('/api/uploads', uploadRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 app.use((err, _req, res, _next) => {
   if (err && err.message && err.message.includes('Format file tidak didukung')) {
