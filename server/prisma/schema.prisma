@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PRAJURIT
+}
+
+enum ActivityType {
+  EXIT
+  ENTRY
+}
+
+enum ActivityStatus {
+  ACTIVE
+  COMPLETED
+  WARNING
+  FLAGGED
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  nrp          String        @unique
+  name         String
+  rank         String
+  passwordHash String
+  role         Role
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  activities   ActivityLog[]
+  audits       AuditLog[]
+}
+
+model Post {
+  id         Int           @id @default(autoincrement())
+  code       String        @unique
+  name       String
+  latitude   Float
+  longitude  Float
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  activities ActivityLog[]
+}
+
+model ActivityLog {
+  id          Int            @id @default(autoincrement())
+  userId      Int
+  postId      Int
+  type        ActivityType
+  status      ActivityStatus @default(ACTIVE)
+  reason      String
+  durationMin Int
+  photoUrl    String?
+  latitude    Float
+  longitude   Float
+  exitAt      DateTime       @default(now())
+  entryAt     DateTime?
+  adminNote   String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, exitAt])
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?
+  action    String
+  entity    String
+  entityId  Int?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}

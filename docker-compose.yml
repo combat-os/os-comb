@@ -1,0 +1,36 @@
+services:
+  api:
+    build:
+      context: ./server
+    container_name: os-combat-api
+    restart: unless-stopped
+    env_file:
+      - ./server/.env
+    environment:
+      - NODE_ENV=production
+      - CORS_ORIGIN=http://localhost:8080,http://localhost:5173
+      - DATABASE_URL=file:/app/prisma/dev.db
+      - PUBLIC_BASE_URL=http://localhost:4001
+    volumes:
+      - server_data:/app/prisma
+      - server_uploads:/app/uploads
+      - server_backups:/app/backups
+    ports:
+      - "4001:4000"
+
+  web:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: http://localhost:4001
+    container_name: os-combat-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  server_data:
+  server_uploads:
+  server_backups:
