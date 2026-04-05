@@ -1,4 +1,3 @@
-npm run db:push
 #!/bin/sh
 set -e
 

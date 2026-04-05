@@ -52,7 +52,7 @@ const LoginPage = () => {
           Gunakan akun admin atau prajurit untuk masuk. Platform ini menggabungkan alur scan,
           pelaporan, dan monitoring operasional lapangan.
         </p>
-        {import.meta.env.MODE === 'development' && (
+        {import.meta.env.DEV && (
           <div className="credential-box">
             <p>Akun seed:</p>
             <p>Admin: admin01 / admin123</p>

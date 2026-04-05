@@ -5,8 +5,8 @@ const { v4: uuidv4 } = require('uuid');
 
 const { env } = require('../config/env');
 
-// Simpan upload di folder non-public (server/uploads)
-const uploadDir = path.join(process.cwd(), 'server', 'uploads');
+// Simpan upload di folder yang match dengan static serve dan volume Docker
+const uploadDir = path.join(process.cwd(), 'uploads');
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
 }

@@ -1,6 +1,5 @@
 # docker-compose.override.yml
 # Override untuk development agar volume prisma tidak menimpa schema hasil build production
-version: '3.8'
 services:
   api:
     volumes:

@@ -66,7 +66,75 @@ const ANALYTICS_DATA = {
 import api from '../lib/api';
 
 export default function DashboardAdmin() {
-  // TODO: Implementasikan seluruh UI dashboard admin di sini
-  // Gunakan api.get('/endpoint') untuk request ke backend
-  return <div>Dashboard Admin</div>;
+  // Simulasi data, ganti dengan fetch API jika backend siap
+  const [logs] = useState(DATA_LOGS);
+  const [analytics] = useState(ANALYTICS_DATA);
+
+  return (
+    <div className="dashboard-admin p-6 space-y-8">
+      <h1 className="text-2xl font-bold mb-4 flex items-center gap-2"><LayoutDashboard size={24}/> Dashboard Admin</h1>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white rounded-xl shadow p-6">
+          <h2 className="font-semibold mb-2 flex items-center gap-2"><BarChart3 size={18}/> Statistik Harian</h2>
+          <div className="flex gap-2 items-end h-24">
+            {analytics.trenHarian.map((val, i) => (
+              <div key={i} className="flex flex-col items-center justify-end">
+                <div className="w-4 bg-emerald-400 rounded-t h-" style={{height: `${val*2}px`}}></div>
+                <span className="text-xs mt-1">{val}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="bg-white rounded-xl shadow p-6">
+          <h2 className="font-semibold mb-2 flex items-center gap-2"><TrendingUp size={18}/> Top Pos</h2>
+          <ul className="space-y-1">
+            {analytics.topPos.map((pos, i) => (
+              <li key={i} className="flex justify-between text-sm"><span>{pos.nama}</span><span className="font-bold">{pos.count} <span className="text-xs text-emerald-500">{pos.trend}</span></span></li>
+            ))}
+          </ul>
+        </div>
+        <div className="bg-white rounded-xl shadow p-6">
+          <h2 className="font-semibold mb-2 flex items-center gap-2"><Users size={18}/> Top Personel</h2>
+          <ul className="space-y-1">
+            {analytics.topPersonel.map((p, i) => (
+              <li key={i} className="flex justify-between text-sm"><span>{p.nama}</span><span className="font-bold">{p.count}</span></li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="bg-white rounded-xl shadow p-6 mt-6">
+        <h2 className="font-semibold mb-4 flex items-center gap-2"><ClipboardList size={18}/> Log Aktivitas Personel</h2>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm border">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="p-2">Nama</th>
+                <th className="p-2">NRP</th>
+                <th className="p-2">Pos</th>
+                <th className="p-2">Waktu</th>
+                <th className="p-2">Alasan</th>
+                <th className="p-2">Durasi</th>
+                <th className="p-2">Status</th>
+                <th className="p-2">Foto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {logs.map((log) => (
+                <tr key={log.id} className="border-b">
+                  <td className="p-2">{log.nama}</td>
+                  <td className="p-2">{log.nrp}</td>
+                  <td className="p-2">{log.pos}</td>
+                  <td className="p-2">{log.waktu}</td>
+                  <td className="p-2">{log.alasan}</td>
+                  <td className="p-2">{log.durasi}</td>
+                  <td className="p-2">{log.status}</td>
+                  <td className="p-2">{log.foto ? <img src={log.foto} alt="foto" className="w-10 h-10 object-cover rounded"/> : '-'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
 }
