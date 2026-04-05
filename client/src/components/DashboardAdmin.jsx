@@ -40,35 +40,54 @@ import {
   RefreshCcw
 } from 'lucide-react';
 
-// --- DATA SIMULASI ---
-const DATA_LOGS = [
-  { id: 101, nama: 'Budi Santoso', nrp: '3112045566', pos: 'Pos Alpha', waktu: '2023-10-27 08:30', alasan: 'Patroli Sektor 1', durasi: '02:15:00', status: 'Selesai', coord: '-6.2088, 106.8456', foto: 'https://images.unsplash.com/photo-1590133323030-9494372a1061?w=400' },
-  { id: 102, nama: 'Andi Wijaya', nrp: '3112045567', pos: 'Pos Bravo', waktu: '2023-10-27 09:15', alasan: 'Pengecekan Perimeter', durasi: '01:00:00', status: 'Aktif', coord: '-6.2100, 106.8500', foto: null },
-  { id: 103, nama: 'Slamet Riyadi', nrp: '3112045568', pos: 'Pos Alpha', waktu: '2023-10-27 10:00', alasan: 'Pengambilan Logistik', durasi: '00:45:00', status: 'Peringatan', coord: '-6.2050, 106.8400', foto: 'https://images.unsplash.com/photo-1579935110464-fcd041be62d0?w=400' },
-];
 
-const ANALYTICS_DATA = {
-  trenHarian: [12, 18, 15, 25, 32, 28, 20],
-  topPos: [
-    { nama: 'Pos Alpha', count: 142, trend: '+12%' },
-    { nama: 'Pos Bravo', count: 98, trend: '+5%' },
-    { nama: 'Pos Charlie', count: 45, trend: '-2%' },
-  ],
-  topPersonel: [
-    { nama: 'Sertu Budi Santoso', count: 24 },
-    { nama: 'Praka Andi Wijaya', count: 19 },
-    { nama: 'Kopda Slamet', count: 15 },
-  ]
-};
 
 
 
 import api from '../lib/api';
 
 export default function DashboardAdmin() {
-  // Simulasi data, ganti dengan fetch API jika backend siap
-  const [logs] = useState(DATA_LOGS);
-  const [analytics] = useState(ANALYTICS_DATA);
+  const [analytics, setAnalytics] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    async function fetchData() {
+      setLoading(true);
+      setError(null);
+      try {
+        const [analyticsRes, logsRes] = await Promise.all([
+          api.get('/analytics/dashboard'),
+          api.get('/admin/activities'),
+        ]);
+        setAnalytics(analyticsRes.data.data);
+        setLogs(logsRes.data.data);
+      } catch (err) {
+        setError('Gagal memuat data dashboard.');
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  if (loading) return <div className="p-8">Memuat data dashboard...</div>;
+  if (error) return <div className="p-8 text-red-600">{error}</div>;
+  if (!analytics) return <div className="p-8">Tidak ada data analytics.</div>;
+
+  // Transformasi data agar sesuai UI lama
+  // Statistik Harian (tren 7 hari)
+  const trenHarian = analytics.trend?.map((t) => t._count) || [];
+  // Top Pos
+  const topPos = Array.isArray(analytics.byPost)
+    ? analytics.byPost
+        .sort((a, b) => b._count - a._count)
+        .slice(0, 3)
+        .map((p) => ({ nama: `Pos ${p.postId}`, count: p._count, trend: '' }))
+    : [];
+  // Top Personel (dummy, perlu backend support)
+  const topPersonel = [];
 
   return (
     <div className="dashboard-admin p-6 space-y-8">
@@ -77,9 +96,9 @@ export default function DashboardAdmin() {
         <div className="bg-white rounded-xl shadow p-6">
           <h2 className="font-semibold mb-2 flex items-center gap-2"><BarChart3 size={18}/> Statistik Harian</h2>
           <div className="flex gap-2 items-end h-24">
-            {analytics.trenHarian.map((val, i) => (
+            {trenHarian.map((val, i) => (
               <div key={i} className="flex flex-col items-center justify-end">
-                <div className="w-4 bg-emerald-400 rounded-t h-" style={{height: `${val*2}px`}}></div>
+                <div className="w-4 bg-emerald-400 rounded-t" style={{height: `${val*2}px`}}></div>
                 <span className="text-xs mt-1">{val}</span>
               </div>
             ))}
@@ -88,7 +107,7 @@ export default function DashboardAdmin() {
         <div className="bg-white rounded-xl shadow p-6">
           <h2 className="font-semibold mb-2 flex items-center gap-2"><TrendingUp size={18}/> Top Pos</h2>
           <ul className="space-y-1">
-            {analytics.topPos.map((pos, i) => (
+            {topPos.map((pos, i) => (
               <li key={i} className="flex justify-between text-sm"><span>{pos.nama}</span><span className="font-bold">{pos.count} <span className="text-xs text-emerald-500">{pos.trend}</span></span></li>
             ))}
           </ul>
@@ -96,7 +115,9 @@ export default function DashboardAdmin() {
         <div className="bg-white rounded-xl shadow p-6">
           <h2 className="font-semibold mb-2 flex items-center gap-2"><Users size={18}/> Top Personel</h2>
           <ul className="space-y-1">
-            {analytics.topPersonel.map((p, i) => (
+            {topPersonel.length === 0 ? (
+              <li className="text-sm text-slate-400">(Belum tersedia)</li>
+            ) : topPersonel.map((p, i) => (
               <li key={i} className="flex justify-between text-sm"><span>{p.nama}</span><span className="font-bold">{p.count}</span></li>
             ))}
           </ul>
@@ -113,7 +134,7 @@ export default function DashboardAdmin() {
                 <th className="p-2">Pos</th>
                 <th className="p-2">Waktu</th>
                 <th className="p-2">Alasan</th>
-                <th className="p-2">Durasi</th>
+                <th className="p-2">Durasi (menit)</th>
                 <th className="p-2">Status</th>
                 <th className="p-2">Foto</th>
               </tr>
@@ -121,14 +142,14 @@ export default function DashboardAdmin() {
             <tbody>
               {logs.map((log) => (
                 <tr key={log.id} className="border-b">
-                  <td className="p-2">{log.nama}</td>
-                  <td className="p-2">{log.nrp}</td>
-                  <td className="p-2">{log.pos}</td>
-                  <td className="p-2">{log.waktu}</td>
-                  <td className="p-2">{log.alasan}</td>
-                  <td className="p-2">{log.durasi}</td>
+                  <td className="p-2">{log.user?.name || '-'}</td>
+                  <td className="p-2">{log.user?.nrp || '-'}</td>
+                  <td className="p-2">{log.post?.name || '-'}</td>
+                  <td className="p-2">{log.exitAt ? new Date(log.exitAt).toLocaleString() : '-'}</td>
+                  <td className="p-2">{log.reason}</td>
+                  <td className="p-2">{log.durationMin}</td>
                   <td className="p-2">{log.status}</td>
-                  <td className="p-2">{log.foto ? <img src={log.foto} alt="foto" className="w-10 h-10 object-cover rounded"/> : '-'}</td>
+                  <td className="p-2">{log.photoUrl ? <img src={log.photoUrl} alt="foto" className="w-10 h-10 object-cover rounded"/> : '-'}</td>
                 </tr>
               ))}
             </tbody>

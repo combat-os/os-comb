@@ -12,7 +12,7 @@ const router = express.Router();
 // Rate limit khusus login: max 10 request per 15 menit per IP
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 menit
-  max: 10,
+  limit: 10,
   message: { message: 'Terlalu banyak percobaan login. Silakan coba lagi nanti.' },
   standardHeaders: true,
   legacyHeaders: false,

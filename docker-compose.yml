@@ -26,9 +26,8 @@ services:
     environment:
       NODE_ENV: production
       CORS_ORIGIN: http://localhost:8080,http://localhost:5173
-      PUBLIC_BASE_URL: http://localhost:4001
+      PUBLIC_BASE_URL: http://localhost:8080
     volumes:
-      - server_data:/app/prisma
       - server_uploads:/app/uploads
       - server_backups:/app/backups
     ports:
