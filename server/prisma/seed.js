@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   const superAdminPass = await bcrypt.hash('superadmin123', 10);
   const adminPass = await bcrypt.hash('admin123', 10);
-  const soldierPass = await bcrypt.hash('123', 10);
+  const soldierPass = await bcrypt.hash('prajurit123', 10);
 
   // SUPER_ADMIN - Full platform control
   await prisma.user.upsert({
@@ -46,6 +46,53 @@ async function main() {
       passwordHash: soldierPass,
     },
   });
+
+  // Tambahan user demo
+  const demoUsers = [
+    {
+      nrp: 'admin02',
+      name: 'Admin Demo',
+      rank: 'Kapten',
+      role: Role.ADMIN,
+      password: 'admin123',
+    },
+    {
+      nrp: '02',
+      name: 'Prajurit Demo',
+      rank: 'Serda',
+      role: Role.PRAJURIT,
+      password: 'prajurit123',
+    },
+    {
+      nrp: '03',
+      name: 'Prajurit Satu',
+      rank: 'Kopda',
+      role: Role.PRAJURIT,
+      password: 'prajurit123',
+    },
+    {
+      nrp: 'admin03',
+      name: 'Admin Satu',
+      rank: 'Letnan',
+      role: Role.ADMIN,
+      password: 'admin123',
+    },
+  ];
+
+  for (const user of demoUsers) {
+    const hash = await bcrypt.hash(user.password, 10);
+    await prisma.user.upsert({
+      where: { nrp: user.nrp },
+      update: {},
+      create: {
+        nrp: user.nrp,
+        name: user.name,
+        rank: user.rank,
+        role: user.role,
+        passwordHash: hash,
+      },
+    });
+  }
 
   const posts = [
     { code: 'POS-01', name: 'Pos Alpha', latitude: -6.2088, longitude: 106.8456 },

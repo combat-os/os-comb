@@ -25,14 +25,20 @@ const loginSchema = z.object({
 
 router.post('/login', loginLimiter, async (req, res) => {
   try {
+
     const { nrp, password } = loginSchema.parse(req.body);
 
     const user = await prisma.user.findUnique({ where: { nrp } });
     if (!user) {
+      console.log('[LOGIN DEBUG] User tidak ditemukan untuk NRP:', nrp);
       return res.status(401).json({ message: 'NRP atau password salah.' });
     }
 
     const ok = await bcrypt.compare(password, user.passwordHash);
+    console.log('[LOGIN DEBUG] NRP:', nrp);
+    console.log('[LOGIN DEBUG] Password input:', password);
+    console.log('[LOGIN DEBUG] Password hash:', user.passwordHash);
+    console.log('[LOGIN DEBUG] Compare result:', ok);
     if (!ok) {
       return res.status(401).json({ message: 'NRP atau password salah.' });
     }
